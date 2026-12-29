@@ -605,18 +605,17 @@ class LocalStoragePersistence implements Persistence {
 
 class UrlPersistence implements Persistence {
   load(): Array<Record> | null {
-    let persistedRecords = null;
     const hash = typeof window === "object" ? window.location.hash.slice(1).trim() : null;
-
-    if (hash && hash.length > 0) {
-      try {
-        persistedRecords = JSON.parse(fromBase64(hash));
-      } catch (error) {
-        console.log(error);
-      }
+    if (!hash) {
+      return null;
     }
 
-    return persistedRecords && isRecordSet(persistedRecords) ? persistedRecords : [];
+    try {
+      const records = JSON.parse(fromBase64(hash));
+      return isRecordSet(records) ? records : null;
+    } catch {
+      return null;
+    }
   }
 
   save(records: Array<Record>): void {
@@ -625,7 +624,10 @@ class UrlPersistence implements Persistence {
 }
 
 const isRecord = (value: any): value is Record =>
-  typeof value === "object" && typeof value.type === "string" && typeof value.id === "string";
+  value !== null &&
+  typeof value === "object" &&
+  typeof value.type === "string" &&
+  typeof value.id === "string";
 
 const isRecordSet = (value: any): value is Array<Record> =>
   Array.isArray(value) && value.every((record) => isRecord(record));
@@ -670,7 +672,7 @@ const createRecordSet = (
   }
 
   const recordSet = new RecordSet(schema, {
-    init: config?.init,
+    init: config?.init ?? [],
     persistence,
   });
 

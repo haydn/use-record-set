@@ -1775,6 +1775,35 @@ describe("RecordSet persistence", () => {
     setItemSpy.mockRestore();
   });
 
+  browserOnlyTest("URL persistence falls back to init only without a valid record set", () => {
+    const originalUrl = window.location.href;
+    const read = (hash: string) => {
+      history.replaceState(null, "", `#${hash}`);
+      const { recordSet } = createRecordSet(MINIMAL_SCHEMA, {
+        init: [{ type: "Record", id: "initial" }],
+        persistence: "url",
+      });
+      return recordSet.query(gql`
+        query {
+          records {
+            id
+          }
+        }
+      `).records;
+    };
+
+    try {
+      expect(read("")).toEqual([{ id: "initial" }]);
+      expect(read("invalid")).toEqual([{ id: "initial" }]);
+      expect(read(toBase64("[null]", true))).toEqual([{ id: "initial" }]);
+      expect(read(toBase64("[]", true))).toEqual([]);
+      const saved = [{ type: "Record", id: "saved" }];
+      expect(read(toBase64(JSON.stringify(saved), true))).toEqual([{ id: "saved" }]);
+    } finally {
+      history.replaceState(null, "", originalUrl);
+    }
+  });
+
   browserOnlyTest("UrlPersistence", () => {
     history.replaceState(
       null,
@@ -2043,6 +2072,23 @@ describe("useRecordSet", () => {
         },
       );
     }).not.toThrow();
+  });
+
+  nodeOnlyTest("URL persistence without a window uses init or an empty list", () => {
+    const query = gql`
+      query {
+        records {
+          id
+        }
+      }
+    `;
+    const seeded = createRecordSet(MINIMAL_SCHEMA, {
+      init: [{ type: "Record", id: "initial" }],
+      persistence: "url",
+    });
+    const empty = createRecordSet(MINIMAL_SCHEMA, { persistence: "url" });
+    expect(seeded.recordSet.query(query).records).toEqual([{ id: "initial" }]);
+    expect(empty.recordSet.query(query).records).toEqual([]);
   });
 
   nodeOnlyTest("url persistence works in node", () => {
